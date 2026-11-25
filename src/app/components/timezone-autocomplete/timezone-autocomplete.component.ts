@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, FormsModule } from '@angular/forms';
 
 import { guid } from '@firestitch/common';
@@ -33,20 +33,30 @@ export class TimezoneAutocompleteComponent implements ControlValueAccessor {
   @Input() public browserDefault = false;
   @Output() public timezoneChange = new EventEmitter<string>();
 
-  public timezone;
-  public timezones: any[] = [];
+  public timezone = signal<{ identifier: string, description: string }>(null);
+  public timezones = signal<{ identifier: string, description: string }[]>([]);
   public name = guid();
 
   public onChange: (value) => void;
   public onTouch: (value) => void;
 
   constructor() {
-    this.timezones = this._timezoneService.timezones;
+    this.timezones.set(this._timezoneService.timezones);
   }
 
-  public writeValue(value: any): void {
-    this.timezone = this.timezones
-      .find((item) => item.identifier === value);
+  // A saved zone the list lacks (US/Eastern, Etc/GMT+5) shows as itself and
+  // is listed first, so it keeps its value and can be picked again after
+  // typing something else.
+  public writeValue(value: string): void {
+    const timezones = this._timezoneService.timezones;
+    const timezone = this._timezoneService.getTimezone(value);
+
+    this.timezone.set(timezone);
+    this.timezones.set(
+      !timezone || timezones.some((item) => item.identifier === timezone.identifier)
+        ? timezones
+        : [timezone, ...timezones],
+    );
   }
 
   public registerOnChange(fn: any): void {
@@ -63,7 +73,7 @@ export class TimezoneAutocompleteComponent implements ControlValueAccessor {
 
   public fetch = (keyword: string): Observable<any> => {
     keyword = keyword.toLowerCase();
-    const timezones = this._timezoneService.timezones
+    const timezones = this.timezones()
       .filter((timezone) => {
         return !keyword || timezone.description.toLocaleLowerCase().indexOf(keyword) !== -1;
       });
@@ -81,11 +91,12 @@ export class TimezoneAutocompleteComponent implements ControlValueAccessor {
 
 
   public change(value): void {
+    this.timezone.set(value);
     this.onChange(value?.identifier || null);
   }
 
   public opened(): void {
-    if(!this.timezone) {
+    if(!this.timezone()) {
       const el = document
         .querySelector(`.timezone-autocomplete .timezone-autocomplete-option[data-attr="${this._timezoneService.timezone}"]`);
         

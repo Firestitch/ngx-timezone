@@ -625,6 +625,10 @@ export class FsTimezone {
         description: 'Cape Verde Time: Cape Verde',
       },
       {
+        identifier: 'UTC',
+        description: 'Coordinated Universal Time',
+      },
+      {
         identifier: 'Africa/Abidjan',
         description: 'Greenwich Mean Time: Abidjan',
       },
@@ -1553,20 +1557,42 @@ export class FsTimezone {
         description: 'Line Islands Time: Kiritimati',
       },
     ]
-      .map((timezone) => {
-        const items = Intl.DateTimeFormat('en', {
-          timeZoneName: 'short',
-          timeZone: timezone.identifier,
-        }) 
-          .formatToParts();
+      .map((timezone) => this._describe(timezone));
+  }
 
-        const timeZoneName = items.find((item) => item.type === 'timeZoneName');
+  // The listed entry for a zone, else one named after the zone itself, so a
+  // saved zone the list lacks (US/Eastern, Etc/GMT+5) still shows as itself
+  // rather than as a blank box. Null for no zone.
+  public getTimezone(identifier: string): { identifier: string, description: string } {
+    if (!identifier) {
+      return null;
+    }
 
-        return {
-          ...timezone,
-          description: `(${timeZoneName?.value}) ${timezone.description}`,
-        };
-      });
+    return this.timezones.find((timezone) => timezone.identifier === identifier)
+      ?? this._describe({ identifier, description: identifier });
+  }
+
+  // Leads the description with the zone's short name: "(EST) Eastern Standard
+  // Time: Toronto". A name the browser does not know as a zone keeps its
+  // description alone, since Intl throws a RangeError for it.
+  private _describe(
+    timezone: { identifier: string, description: string },
+  ): { identifier: string, description: string } {
+    try {
+      const timeZoneName = Intl.DateTimeFormat('en', {
+        timeZoneName: 'short',
+        timeZone: timezone.identifier,
+      })
+        .formatToParts()
+        .find((item) => item.type === 'timeZoneName');
+
+      return {
+        ...timezone,
+        description: `(${timeZoneName?.value}) ${timezone.description}`,
+      };
+    } catch {
+      return timezone;
+    }
   }
 
 }

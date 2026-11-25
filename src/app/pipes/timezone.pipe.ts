@@ -12,10 +12,6 @@ export class FsTimezonePipe implements PipeTransform {
 
 
   public transform(identifier: string): string {
-
-    const timezone = this._timezone.timezones
-      .find((item) => item.identifier === identifier);
-
-    return timezone?.description || '';
+    return this._timezone.getTimezone(identifier)?.description || '';
   }
 }
